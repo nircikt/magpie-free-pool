@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-06T01:38:24.236Z",
+  "checkedAt": "2026-12-06T10:15:09.110Z",
   "summary": {
     "sources": 4,
     "discovered": 564,
@@ -60,15 +60,15 @@
       },
       "provider": "kilo-free",
       "status": "dead",
-      "failures": 23,
+      "failures": 24,
       "quality": 0.5,
       "category": "auth",
       "health": {
         "ok": false,
         "reason": "auth 401",
         "status": 401,
-        "latencyMs": 199,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 205,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/~anthropic/claude-haiku-latest": {
@@ -93,15 +93,15 @@
       },
       "provider": "kilo-free",
       "status": "dead",
-      "failures": 20,
+      "failures": 21,
       "quality": 0.5,
       "category": "auth",
       "health": {
         "ok": false,
         "reason": "auth 401",
         "status": 401,
-        "latencyMs": 269,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 154,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/baidu/ernie-5.5-flash-preview:free": {
@@ -124,16 +124,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.893,
+      "quality": 0.931,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 1067,
+        "latencyMs": 686,
         "returnedModel": "baidu/ernie-5.5-flash-preview:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/google/lyria-3-clip-preview": {
@@ -157,15 +157,15 @@
       },
       "provider": "kilo-free",
       "status": "dead",
-      "failures": 21,
+      "failures": 22,
       "quality": 0.5,
       "category": "auth",
       "health": {
         "ok": false,
         "reason": "auth 401",
         "status": 401,
-        "latencyMs": 137,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 131,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/google/lyria-3-pro-preview": {
@@ -189,15 +189,15 @@
       },
       "provider": "kilo-free",
       "status": "dead",
-      "failures": 21,
+      "failures": 22,
       "quality": 0.5,
       "category": "auth",
       "health": {
         "ok": false,
         "reason": "auth 401",
         "status": 401,
-        "latencyMs": 146,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 128,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/humansand/ampersand-v0.1": {
@@ -219,15 +219,15 @@
       },
       "provider": "kilo-free",
       "status": "dead",
-      "failures": 21,
+      "failures": 22,
       "quality": 0.5,
       "category": "auth",
       "health": {
         "ok": false,
         "reason": "auth 401",
         "status": 401,
-        "latencyMs": 224,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 102,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/kilo-auto/free": {
@@ -250,16 +250,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.812,
+      "quality": 0.947,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 1880,
-        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "latencyMs": 533,
+        "returnedModel": "reflection/beam-contributor",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/liquid/lfm-3-1.7b:free": {
@@ -282,16 +282,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.884,
+      "quality": 0.958,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 1159,
+        "latencyMs": 424,
         "returnedModel": "liquid/lfm-3-1.7b:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
@@ -317,16 +317,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.955,
+      "quality": 0.96,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 454,
+        "latencyMs": 400,
         "returnedModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free": {
@@ -349,16 +349,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.926,
+      "quality": 0.937,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 737,
+        "latencyMs": 630,
         "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/nvidia/nemotron-3.5-lightning:free": {
@@ -381,16 +381,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.946,
+      "quality": 0.961,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 543,
+        "latencyMs": 386,
         "returnedModel": "nvidia/nemotron-3.5-lightning:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/nvidia/nemotron-3.5-super-vl:free": {
@@ -421,10 +421,10 @@
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 460,
+        "latencyMs": 456,
         "returnedModel": "nvidia/nemotron-3.5-super-vl:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/openrouter/free": {
@@ -448,16 +448,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.957,
+      "quality": 0.903,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 427,
-        "returnedModel": "nvidia/nemotron-3.5-super-vl:free",
+        "latencyMs": 974,
+        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/particle-ai/particle-1:free": {
@@ -481,16 +481,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.658,
+      "quality": 0.817,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 3417,
+        "latencyMs": 1829,
         "returnedModel": "particle-ai/particle-1:free",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "kilo-free/stealth/glyph-cluster": {
@@ -511,16 +511,18 @@
         ]
       },
       "provider": "kilo-free",
-      "status": "suspect",
-      "failures": 1,
+      "status": "alive",
+      "failures": 0,
       "quality": 0.4,
-      "category": "server",
+      "category": "ok",
       "health": {
-        "ok": false,
-        "reason": "HTTP 503",
-        "status": 503,
-        "latencyMs": 359,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "ok": true,
+        "reason": "ok (empty content)",
+        "status": 200,
+        "latencyMs": 1305,
+        "returnedModel": "stealth/glyph-cluster",
+        "hasContent": false,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "llm7-free/gpt-oss:20b": {
@@ -543,16 +545,16 @@
       "provider": "llm7-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.932,
+      "quality": 0.935,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 684,
+        "latencyMs": 646,
         "returnedModel": "gpt-oss:20b",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "llm7-free/mistral-Nemo-Instruct-2407": {
@@ -574,16 +576,16 @@
       },
       "provider": "llm7-free",
       "status": "dead",
-      "failures": 5,
+      "failures": 6,
       "quality": 0.837,
       "category": "rate_limit",
       "health": {
         "ok": false,
-        "reason": "rate-limited (429) retry-after=1s",
+        "reason": "rate-limited (429) retry-after=10s",
         "status": 429,
-        "latencyMs": 308,
-        "retryAfter": "1",
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 148,
+        "retryAfter": "10",
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "llm7-free/turbo": {
@@ -596,16 +598,16 @@
       "id": "llm7-free/turbo",
       "provider": "llm7-free",
       "status": "dead",
-      "failures": 30,
+      "failures": 31,
       "quality": 0.5,
       "category": "rate_limit",
       "health": {
         "ok": false,
         "reason": "rate-limited (429) retry-after=1s",
         "status": 429,
-        "latencyMs": 181,
+        "latencyMs": 156,
         "retryAfter": "1",
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "ovh-free/gpt-oss-120b": {
@@ -626,18 +628,17 @@
         ]
       },
       "provider": "ovh-free",
-      "status": "alive",
-      "failures": 0,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.916,
-      "category": "ok",
+      "category": "rate_limit",
       "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 843,
-        "returnedModel": "gpt-oss-120b",
-        "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "ok": false,
+        "reason": "rate-limited (429) retry-after=2209485s",
+        "status": 429,
+        "latencyMs": 556,
+        "retryAfter": "2209485",
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "ovh-free/Olala-v1.0-mini-7A1B": {
@@ -660,16 +661,16 @@
       "provider": "ovh-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.944,
+      "quality": 0.93,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 557,
+        "latencyMs": 696,
         "returnedModel": "Olala-v1.0-mini-7A1B",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "ovh-free/Olala-v1.0-summarise": {
@@ -692,16 +693,16 @@
       "provider": "ovh-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.969,
+      "quality": 0.954,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 314,
+        "latencyMs": 461,
         "returnedModel": "Olala-v1.0-summarise",
         "hasContent": false,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "ovh-free/Olala-v1.0-translate": {
@@ -723,15 +724,15 @@
       },
       "provider": "ovh-free",
       "status": "dead",
-      "failures": 17,
+      "failures": 18,
       "quality": 0.5,
       "category": "http",
       "health": {
         "ok": false,
         "reason": "HTTP 400",
         "status": 400,
-        "latencyMs": 121,
-        "checkedAt": "2026-12-06T01:38:24.236Z"
+        "latencyMs": 135,
+        "checkedAt": "2026-12-06T10:15:09.110Z"
       }
     },
     "llm7-free/codestral-latest": {
