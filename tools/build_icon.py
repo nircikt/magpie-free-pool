@@ -1,18 +1,15 @@
 # -*- coding: utf-8 -*-
-"""build_icon.py — 插件图标：用 **kilo 官网** 的 favicon 做单品牌标（0.6.2 起）。
+"""build_icon.py — 插件图标：纯 Pillow 绘制，不借用任何源的品牌 logo（0.7.0 起）。
 
-为什么单品牌：卡上是一个 provider（`free-pool`），但四个源里 kilo 是主源——页面上
-暴露的模型绝大多数来自它（kilo 19 个免费模型 / llm7 1 个 / pollinations 1 个，
-ovh 默认关）。四个 logo 拼成 2×2 在 24px 的行高里只是四色碎块，不如一个清晰的品牌标。
-
-素材：https://kilo.ai/favicon/android-chrome-512x512.png?v=3
-       官方图是「深色描边 + 半透明字形」，这里取 alpha、裁掉外圈描边、拉满成实心
-       #231F20 字形（= 用户给的参考图那种深字浅底），铺在白底圆角板上。
+图形（fan-in）：白板上三个彩色源点（橙 / 粉 / 青，代表常开的 kilo、llm7、pollinations
+三个匿名源）各走一条粗细渐收的弧线，汇进下方一个紫蓝渐变的圆「池」，池心一个白色
+开口环 —— 多源汇成一池。四点排版在 24px 下仍能看清是三色汇入一点。
 
 产物：
     assets/free-pool.png        512×512（仓库里的源图）
     assets/free-pool-128.png    128×128（塞进 package.json / icon.mjs 的 data URI）
     assets/free-pool-48.png      48×48 （小尺寸自查用）
+    assets/free-pool-32.png      32×32 （小尺寸自查用）
 
 用法：python tools/build_icon.py
 """
@@ -20,6 +17,7 @@ import base64
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 for _s in (sys.stdout, sys.stderr):
@@ -30,59 +28,89 @@ for _s in (sys.stdout, sys.stderr):
 
 HERE = Path(__file__).resolve().parent.parent
 ASSETS = HERE / "assets"
-SOURCE = ASSETS / "kilo-512.png"          # https://kilo.ai/favicon/android-chrome-512x512.png?v=3
 
 CANVAS = 512
+SS = 4                                    # 超采样倍数（Pillow 不抗锯齿）
 CANVAS_RADIUS = 108
 PLATE = (255, 255, 255, 255)
 PLATE_EDGE = (226, 224, 219, 255)
-INK = (35, 31, 32, 255)                   # kilo 官方色 #231F20
-GLYPH_RATIO = 0.70                        # 字形占画布比例（参考图约 0.7）
-INSET = 0.13                              # 裁掉官方图外圈那层描边的比例
+
+SOURCES = [                               # (x, y, r, color)
+    (112, 130, 46, (255, 122, 69)),       # #FF7A45
+    (256, 130, 46, (255, 77, 141)),       # #FF4D8D
+    (400, 130, 46, (56, 189, 248)),       # #38BDF8
+]
+HUB = (256, 350, 78)                      # 汇入点 (x, y, r)
+HUB_TOP = (99, 91, 245)                   # #635BF5
+HUB_BOTTOM = (168, 85, 247)               # #A855F7
+HUB_RING = (255, 255, 255, 232)
+HUB_RING_R = 24
+HUB_RING_W = 8
+WIRE_W0, WIRE_W1 = 13.0, 8.0              # 弧线起点 / 终点半径（渐收）
 
 
-def square(img):
-    w, h = img.size
-    side = min(w, h)
-    return img.crop(((w - side) // 2, (h - side) // 2, (w - side) // 2 + side, (h - side) // 2 + side))
+def vgrad(w, h, top, bottom):
+    """竖直渐变 RGBA 图。"""
+    t = np.linspace(0.0, 1.0, h)[:, None]
+    a = np.array(top, dtype=np.float64)[None, :] * (1 - t) + np.array(bottom, dtype=np.float64)[None, :] * t
+    row = np.repeat(np.clip(a, 0, 255).astype(np.uint8)[:, None, :], w, axis=1)
+    return Image.fromarray(row, "RGB").convert("RGBA")
 
 
-def kilo_glyph(box):
-    """官网图 → 实心深灰字形（透明底）。
-
-    官方 PNG 的字形 alpha 本身是半透明的（营销图缩放留下的软边），直接填色是一片灰糊；
-    再叠外圈那层深色描边，所以先裁 13% 边距，再把 alpha 拉满。
-    """
-    img = Image.open(SOURCE).convert("RGBA")
-    w, h = img.size
-    dx, dy = round(w * INSET), round(h * INSET)
-    img = img.crop((dx, dy, w - dx, h - dy))
-    a = square(img.split()[3]).resize((box, box), Image.LANCZOS)
-    a = a.point(lambda v: 0 if v < 40 else min(255, int(v * 2.4)))
-    out = Image.new("RGBA", (box, box), INK[:3] + (0,))
-    out.putalpha(a)
-    return out
+def wire(d, p0, p1, p2, color, s, n=140):
+    """二次贝塞尔弧线，粗细从 WIRE_W0 收到 WIRE_W1（用一串圆点画，天然圆头）。"""
+    for i in range(n + 1):
+        t = i / n
+        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
+        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
+        r = (WIRE_W0 + (WIRE_W1 - WIRE_W0) * t) * s
+        d.ellipse((x * s - r, y * s - r, x * s + r, y * s + r), fill=color + (255,))
 
 
-def build(canvas=CANVAS):
-    scale = canvas / CANVAS
-    sheet = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    ImageDraw.Draw(sheet).rounded_rectangle(
-        (0, 0, canvas - 1, canvas - 1), radius=round(CANVAS_RADIUS * scale), fill=PLATE,
-        outline=PLATE_EDGE, width=max(1, round(3 * scale)),
+def build(canvas=CANVAS, ss=SS):
+    s = canvas / CANVAS * ss
+    W = round(canvas * ss)
+    sheet = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sheet)
+
+    # 1) 底板
+    d.rounded_rectangle(
+        (0, 0, W - 1, W - 1), radius=round(CANVAS_RADIUS * s), fill=PLATE,
+        outline=PLATE_EDGE, width=max(1, round(3 * s)),
     )
-    box = round(canvas * GLYPH_RATIO)
-    sheet.alpha_composite(kilo_glyph(box), ((canvas - box) // 2, (canvas - box) // 2))
+
+    # 2) 三条汇入弧线（先画，末端被池盖住）
+    hx, hy, hr = HUB
+    for x, y, r, c in SOURCES:
+        wire(d, (x, y + r * 0.72), (x, HUB[1] - 50), (hx, hy), c, s)
+
+    # 3) 池：渐变圆
+    box = (hx - hr, hy - hr, hx + hr, hy + hr)
+    px0, py0 = round(box[0] * s), round(box[1] * s)
+    size = round(2 * hr * s)
+    grad = vgrad(size, size, HUB_TOP, HUB_BOTTOM)
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+    sheet.paste(grad, (px0, py0), mask)
+
+    # 4) 池心的白色开口环
+    ring = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse(
+        ((hx - HUB_RING_R) * s, (hy - HUB_RING_R) * s,
+         (hx + HUB_RING_R) * s, (hy + HUB_RING_R) * s),
+        outline=HUB_RING, width=max(1, round(HUB_RING_W * s)),
+    )
+    sheet.alpha_composite(ring)
+
+    # 5) 源点
+    for x, y, r, c in SOURCES:
+        d.ellipse((x * s - r * s, y * s - r * s, x * s + r * s, y * s + r * s), fill=c + (255,))
+
     return sheet
 
 
 def main():
-    if not SOURCE.exists():
-        print(f"!! 缺素材 {SOURCE}")
-        print("   curl.exe -sSL -o assets/kilo-512.png 'https://kilo.ai/favicon/android-chrome-512x512.png?v=3'")
-        return 2
-
-    icon = build()
+    icon = build().resize((CANVAS, CANVAS), Image.LANCZOS)
     big = ASSETS / "free-pool.png"
     icon.save(big, format="PNG", optimize=True)
 
@@ -92,25 +120,28 @@ def main():
     prev = ASSETS / "free-pool-48.png"
     icon.resize((48, 48), Image.LANCZOS).save(prev, format="PNG", optimize=True)
 
-    for f in (big, small, prev):
+    tiny = ASSETS / "free-pool-32.png"
+    icon.resize((32, 32), Image.LANCZOS).save(tiny, format="PNG", optimize=True)
+
+    for f in (big, small, prev, tiny):
         print(f"{f.name:22} {f.stat().st_size:>7} B")
 
     b64 = base64.b64encode(small.read_bytes()).decode()
     uri = f"data:image/png;base64,{b64}"
     print(f"data URI 长度         {len(uri)} 字符")
 
-    # 1) icon.mjs：给 index.mjs 用（auth.icon / 供应商图标）
+    # 1) icon.mjs：给 index.mjs 用
     mod = HERE / "icon.mjs"
     mod.write_text(
         "// 由 tools/build_icon.py 生成，请勿手改。\n"
-        "// 单品牌：kilo（主源）官网 favicon —— https://kilo.ai/favicon/android-chrome-512x512.png\n"
+        "// 图形：三个彩色源点各走一条渐收弧线汇进紫蓝渐变的圆池（多源汇成一池），不含第三方品牌 logo。\n"
         f"export const ICON = '{uri}'\n",
         encoding="utf-8",
         newline="\n",
     )
     print(f"icon.mjs               {mod.stat().st_size:>7} B")
 
-    # 2) package.json 的 magpie.icon：只替换那一个字符串，别动别的格式
+    # 2) package.json 的 magpie.icon：只替换那一个字符串
     pkg = HERE / "package.json"
     raw = pkg.read_text(encoding="utf-8")
     marker = '"icon": "'

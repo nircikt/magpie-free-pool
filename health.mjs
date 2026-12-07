@@ -26,7 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 export const DEFAULT_SNAPSHOT = resolve(HERE, 'free_pool_snapshot.json')
 
 // 每个源最多探测多少模型（避免 463 个模型全打一遍触发限流）
-export const DEFAULT_MAX_PROBES = 12
+export const DEFAULT_MAX_PROBES = 10
 // 单次探测超时（毫秒）
 export const DEFAULT_PROBE_TIMEOUT = 12000
 // 单个 /models 抓取超时
@@ -465,6 +465,22 @@ function priorQuality(prev, id) {
 // 一条记录超过这么久没复检就算陈旧：优先重探，且不再对外暴露（见 index.mjs 的 STALE_MS）
 export const STALE_MS = 6 * 60 * 60 * 1000
 
+// 连续失败次数的上限：只用来判断"要不要继续藏起来"，不是账本。不封顶的话
+// 一条长期 429 的记录会攒到 30+，之后任何一次复活逻辑都很难把它扳回来。
+export const FAILURES_CAP = 8
+// 死掉超过这么久，下次探测就当"重新开始"（failures 归零）：上游恢复了模型要能自己回来，
+// 否则模型表只会越探越小，用户全挤在剩下几个上，反而更容易被限流。
+export const REVIVE_AFTER_MS = 2 * 60 * 60 * 1000
+
+/** 上轮 429 的 retry-after 还没到期 → 返回解除时间（ms），否则 0。 */
+export function retryBlockedUntil(prevRec) {
+  const checked = Date.parse(prevRec?.health?.checkedAt ?? '')
+  if (!Number.isFinite(checked)) return 0
+  const secs = Number(String(prevRec?.health?.retryAfter ?? '').replace(/s$/i, ''))
+  if (!Number.isFinite(secs) || secs <= 0) return 0
+  return checked + secs * 1000
+}
+
 export function selectCandidates(unique, prev, maxProbes, { now = Date.now(), staleMs = STALE_MS } = {}) {
   const checkedAt = (m) => {
     const t = Date.parse(prev?.models?.[m.id]?.health?.checkedAt ?? '')
@@ -484,6 +500,11 @@ export function selectCandidates(unique, prev, maxProbes, { now = Date.now(), st
     return 4
   }
   return unique
+    .filter((m) => {
+      // 上轮 429 明确说了 retry-after，没到期就别再撞（撞了也是 429，白吃配额）
+      const until = retryBlockedUntil(prev?.models?.[m.id])
+      return !until || now >= until
+    })
     .slice()
     .sort((a, b) => {
       const ra = rank(a)
@@ -582,13 +603,25 @@ export async function healthCheck(specs, opts = {}) {
 
   // 阶段 5：合并进快照（保留上轮仍 alive 且本轮没轮到探测的模型）
   const decided = new Set()
+  const nowMs = Date.parse(now)
   for (const { m, health } of probed) {
     decided.add(m.id)
-    const prevFailures = priorFailures(prev, m.id)
+    const prevRec = prev?.models?.[m.id]
+    const prevCheckedAt = Date.parse(prevRec?.health?.checkedAt ?? '')
+    // 死太久的记录当"重新开始"：上游恢复后模型要能自己回来，不能永久留在黑名单里
+    const revive =
+      prevRec?.status === 'dead' &&
+      Number.isFinite(prevCheckedAt) &&
+      Number.isFinite(nowMs) &&
+      nowMs - prevCheckedAt > REVIVE_AFTER_MS
+    const prevFailures = revive ? 0 : priorFailures(prev, m.id)
     let status = health.ok ? 'alive' : 'dead'
-    let failures = health.ok ? 0 : prevFailures + 1
-    // 连续失败未达阈值 → 标记为 suspect，仍留在池里
-    if (!health.ok && health.transient && failures < deadThreshold) status = 'suspect'
+    let failures = health.ok ? 0 : Math.min(prevFailures + 1, FAILURES_CAP)
+    // 连续失败未达阈值 → 标记为 suspect，仍留在池里。
+    // 429 单独放宽（+2 次）：被限流不代表模型坏了，探得勤一点就会反复 429；
+    // 按普通阈值判死会把好模型从表里剔掉，用户于是全挤在剩下几个上，反而更容易被限流。
+    const failLimit = health.category === 'rate_limit' ? deadThreshold + 2 : deadThreshold
+    if (!health.ok && health.transient && failures < failLimit) status = 'suspect'
     const model = { ...m }
     delete model.free // 内部标记不外泄
     // 质量分：本轮探测到就用本轮的，没探到（不该发生）沿用上轮的
@@ -625,7 +658,7 @@ export async function healthCheck(specs, opts = {}) {
 
   // 统计最终产物：removed 是达阈值的死项，pool 是 magpie 实际会暴露的模型数
   for (const m of Object.values(report.models)) {
-    if (m.status === 'dead' && m.failures >= deadThreshold) report.summary.removed++
+    if (m.status === 'dead') report.summary.removed++
     if (m.status === 'alive' || m.status === 'suspect') report.summary.pool++
   }
   return report

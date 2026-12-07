@@ -37,7 +37,7 @@
 | 层 | 机制 | 端点节奏 |
 |---|---|---|
 | **节奏闸**（`createPacing`） | 出网前按端点拉开最小间隔 + 随机抖动，尊重各端点的硬性 per-IP 规则 | `kilo` 3000+1000ms、`llm7` 1500+500ms、`pollinations` **45000+5000ms**（≥45s 硬规则）、`ovh` 30000+5000ms（~2 RPM） |
-| **端点级熔断**（`createBreaker`） | 端点连续非预期失败（默认 3 次）→ 本地 **fail-fast**（合成 429 带 retry-after，不再让 magpie 宿主连试 7 次），指数退避（1min→8h，+10% jitter），半开探测，状态落盘 `<稳定目录>/breaker-state.json` | 默认开 |
+| **端点级熔断**（`createBreaker`） | 端点连续非预期失败（默认 3 次）→ 本地 **fail-fast**（合成 429 带 retry-after，不再让 magpie 宿主连试 7 次），退避 1min→**30min**（+10% jitter），半开探测，状态落盘 `<稳定目录>/breaker-state.json`；上游回 429 时按它给的 `retry-after` 直接冷却，不等累计 3 次 | 默认开 |
 | **跨端点共因闸** | 窗口内（10min）多个不同端点先后被拦 → 判定拦的是出口 IP → 整个池短暂暂停 | 默认开 |
 
 稳定目录：环境变量 `FREEPOOL_RISK_DIR`（默认 `~/.magpie-free-pool`）。熔断/节奏参数全部可用环境变量覆盖：
@@ -57,6 +57,29 @@ import { breakerBuckets, riskEvents, resetAllBreakers } from "./risk.mjs"
 breakerBuckets()   // 每个端点桶的 failures / 冷却剩余
 riskEvents()       // 近 50 条熔断事件
 resetAllBreakers() // 手动解除所有冷却
+```
+
+### 0.6.6：把「动不动就限流」拆成三类，分别处理
+
+以前 loader 把**任何**非 2xx 都记进熔断，于是一个健康的源会因为几次 400（上下文超长 / 参数不支持）或 404（模型名写错）被锁 60s，冷却还会指数翻倍——界面看着就是"又限流了"，而上游一次 429 都没回。现在按性质分流：
+
+| 上游返回 | 归属 | 处理 |
+|---|---|---|
+| 2xx | 正常 | 失败计数清零；节奏间隔连续 3 次正常后收回到基础值 |
+| **429** | 真限流 | **立刻**按 `retry-after` 冷却（无该头时 20s，上限 5min），并把原响应（含 retry-after）透传给调用方 |
+| 402 / 401 / 403 / 5xx / 网络错误 | 源的问题 | 累计失败，达阈值才熔断 |
+| **400 / 404 / 405 / 406 / 409 / 413 / 415 / 422** | 请求自身的问题 | **不记熔断、不清计数**，原样返回 |
+
+配套的三处调整：
+
+- **自适应节奏**（`adaptPacing`）：被限流一次就把该源的出网间隔翻倍（上限 max(4×基础值, 8s)），连续 3 次正常再减半收回。固定间隔要么放太快被打、要么太慢拖体验。
+- **探测配额**：每轮最多探 10 个、每源上限 `maxProbesPerRound`（kilo 5 / llm7 3 / pollinations 2 / ovh 2），快照 45 分钟才允许再探一轮。探测请求同样吃上游配额，以前每小时能打到 24 个。
+- **限流不判死 + 能复活**：429 连续失败要宽限 2 次才判 dead（`deadThreshold + 2`）；失败计数封顶 8；dead 超过 2 小时（`REVIVE_AFTER_MS`）的记录下次探测从 0 计失败，上游恢复后模型自己回到表里。否则模型表只会越探越小，用户全挤在剩下几个上，反而更容易被限流。
+
+一键解除：
+```sh
+node tools/reset_pool.mjs            # 删掉快照里的 dead 记录 + 清熔断状态
+node tools/reset_pool.mjs --dry      # 只报告
 ```
 
 
@@ -164,25 +187,22 @@ Node 原生 `fetch` 和 bun **都不读** `HTTPS_PROXY`。中国大陆直连这�
 
 ## 图标
 
-卡上的图标是 **kilo 官网 favicon 的单品牌标**（`https://kilo.ai/favicon/android-chrome-512x512.png`），不再是 `cdn.simpleicons.org` 的通用 OpenAI 图。
+卡上的图标是 **自绘的「三源汇一池」fan-in 标**——`tools/build_icon.py` 用 Pillow 现画，不含任何第三方品牌 logo：三个常开的匿名源各一个彩色圆点（橙 `#FF7A45` / 粉 `#FF4D8D` / 青 `#38BDF8`），各自走一条粗细渐收的弧线，汇进下方蓝紫渐变（`#635BF5 → #A855F7`）的圆「池」，池心一个白色开口环。
 
-为什么只取一个品牌：这一张卡里 kilo 是**主源**——暴露的 16 个模型里绝大多数来自它，llm7 / pollinations 各 1 个，ovh 默认还关着。0.6.1 试过把四个源的 logo 拼成 2×2，但在列表里 24px 的行高下只是四色碎块，不如一个清晰的品牌标；四个源的归属在模型名前缀上已经写得很明白（`kilo-free/…`、`llm7-free/…`）。
+沿革：`cdn.simpleicons.org` 的通用 OpenAI 图（第三方图库）→ 0.6.1 四源 2×2 拼图（24px 行高下只是四色碎块）→ 0.6.3 借 kilo 官网 favicon 作单品牌标 → **0.6.5 起改自绘**。画三点而不是四点，是因为 OVH 默认关着（匿名已 403），图上只画常开的 kilo / llm7 / pollinations；四个源的归属在模型名前缀上已经写明白（`kilo-free/…`、`llm7-free/…`）。
 
-素材处理：官方图是「深色描边 + 半透明字形」，脚本裁掉外圈描边、把 alpha 拉满成实心 `#231F20` 字形，铺在白底圆角板上。
-
-生成（可复现）：
+生成（可复现，无外网素材）：
 
 ```sh
-curl.exe -sSL -o assets/kilo-512.png "https://kilo.ai/favicon/android-chrome-512x512.png?v=3"
-python tools/build_icon.py     # 出 assets/free-pool.png(512) + 128 + 48，并重写 icon.mjs 与 package.json 的 magpie.icon
+python tools/build_icon.py     # 出 assets/free-pool.png(512) + 128 + 48 + 32，并重写 icon.mjs 与 package.json 的 magpie.icon
 ```
 
-`icon.mjs` 里的 `ICON` 是 128px 的 `data:image/png;base64,…`（约 8 KB，magpie 图标上限 1 MB），`auth.icon` 与 `package.json` 的 `magpie.icon` 用的是同一串，测试里有断言盯着它俩一致。图标内联而不走外链，是因为 magpie 宿主常跑在 `proxy=direct` 下，外网图标会加载不出来。
+`icon.mjs` 里的 `ICON` 是 128px 的 `data:image/png;base64,…`（约 11 KB，magpie 图标上限 1 MB），`auth.icon` 与 `package.json` 的 `magpie.icon` 用的是同一串，测试里有断言盯着它俩一致。图标内联而不走外链，是因为 magpie 宿主常跑在 `proxy=direct` 下，外网图标会加载不出来。
 
 ## 测试
 
 ```sh
-node --test    # 56 个用例，全程 mock fetch，不访问外网
+node --test    # 63 个用例，全程 mock fetch，不访问外网
 ```
 
 其中 12 个专门盯「合卡」这件事：只注册一个 provider、模型表 key 带源前缀、按模型名分流改写 URL/body、`GET /models` 本地合成、OVH 默认不进表、熔断 fail-fast 不出网。

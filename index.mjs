@@ -25,9 +25,10 @@
 import { aliveModelIds, readSnapshot, DEFAULT_SNAPSHOT, healthCheck, writeSnapshot } from './health.mjs'
 import { bucketOf, createPacing, getBreaker, shouldGate } from './risk.mjs'
 
-// 图标 = kilo（主源）官网 favicon 的单品牌标（tools/build_icon.py 生成）。
-// 之前用的是 cdn.simpleicons.org 的通用 OpenAI 图标——那是第三方图库，不是这些端点的官网；
-// 0.6.1 试过四源 2×2 拼图，但小尺寸下只是四色碎块，0.6.3 起改成单品牌。
+// 图标 = 自绘的「三源汇一池」fan-in 标（tools/build_icon.py 生成，不含任何第三方品牌 logo）。
+// 沿革：cdn.simpleicons.org 的通用 OpenAI 图 → 0.6.1 四源 2×2 拼图 → 0.6.3 kilo 单品牌标
+// → 0.6.5 起改自绘：三个常开匿名源（kilo / llm7 / pollinations）各走一条渐收弧线汇进一个蓝紫圆池，
+// 四点排版在 24px 行高下仍能看清，也不必再蹭上游品牌。
 import { ICON } from './icon.mjs'
 const SDK = '@ai-sdk/openai-compatible'
 
@@ -40,7 +41,7 @@ export const LEGACY_PROVIDER_IDS = ['kilo-free', 'llm7-free', 'pollinations-free
 /** 没有源前缀的模型请求（宿主直呼裸模型名）默认丢给哪个源。 */
 export const DEFAULT_SOURCE_ID = 'kilo-free'
 /** 插件版本（合并层：卡片与模型一起收成一个 provider 的那一版）。 */
-export const VERSION = '0.6.4'
+export const VERSION = '0.6.6'
 
 // 出网节奏：匿名端点按出口 IP 计费/限流，硬性 per-IP 规则（pollinations ≥45s、OVH ~2RPM）
 // 必须尊重，否则一连串请求把 IP 干进冷却 → "总是限流"。minMs/jitterMs 可被 FREEPOOL_PACE_*
@@ -69,6 +70,8 @@ export const SPECS = [
       'openrouter/free': { name: 'OpenRouter Free Router', limit: { context: 200000, output: 8192 }, tool_call: true },
     },
     windows: [{ name: 'fair-use', limit: 200, unit: 'requests', span: 3600, display: 'Public fair use: ~200 requests/hour/IP.' }],
+    // 探测本身也吃上游配额：主源每轮最多探 5 个，其余靠轮转在 STALE_MS 内覆盖
+    maxProbesPerRound: 5,
     pace: { minMs: 3000, jitterMs: 1000 },
   },
   {
@@ -82,6 +85,7 @@ export const SPECS = [
     seedModels: {
       turbo: { name: 'LLM7 Turbo', limit: { context: 32768, output: 8192 }, tool_call: true },
     },
+    maxProbesPerRound: 3,
     windows: [{ name: 'fair-use', display: 'Anonymous; no published quota.' }],
     pace: { minMs: 1500, jitterMs: 500 },
   },
@@ -96,6 +100,7 @@ export const SPECS = [
     seedModels: {
       'openai-fast': { name: 'OpenAI Fast (gpt-oss-20b)', limit: { context: 16000, output: 800 }, tool_call: true, reasoning: true },
     },
+    maxProbesPerRound: 2,
     windows: [{ name: 'daily', limit: 100, unit: 'replies', span: 86400, display: 'Anonymous: ≤100 replies/day, ≥45s interval per IP (UTC reset).' }],
     pace: { minMs: 45000, jitterMs: 5000 }, // 尊重硬性 ≥45s/每 IP 规则，避免 402
   },
@@ -113,7 +118,7 @@ export const SPECS = [
     note: 'OVHcloud Kepler 匿名端点；~2 RPM/IP/model，年度匿名额度易耗尽。额度耗尽返回 429，需 OAuth token 的模型返回 403。',
     // 限流按"每请求递增"计（实测第 1 个 200、第 2 个起 429）。但配额太小会让僵尸记录
     // 永远轮不到探测（旧快照里的 dead/suspect 会被永久保留），所以每轮要能覆盖全部种子。
-    maxProbesPerRound: 4,
+    maxProbesPerRound: 2,
     // 种子必须写实测能过的模型：gpt-oss-120b / Qwen3.8-27B 在 2026-11-27 已是 429 额度耗尽，
     // 写它们会导致快照缺失时 magpie 里全是"点了就报错"的模型。以下是实测 200 的。
     seedModels: {
@@ -299,13 +304,81 @@ function riskGateResponse(endpoint, retryAfterMs) {
   return new Response(body, { status: 429, statusText: 'Too Many Requests', headers })
 }
 
+// ---------------------------------------------------------------- 错误分类 ----
+//
+// 熔断只该记「这个源在限流 / 挂了」，不该记「这次请求本身有问题」。
+// 实测教训：把任何非 2xx 都记进熔断时，用户连着几次 400（上下文超长 / 参数不支持）
+// 或 404（模型名写错）就能把一个健康的源锁 60s，而且冷却指数翻倍到几十分钟——
+// 界面上看着就是"动不动限流"，其实上游一次 429 都没回。
+const CLIENT_ERROR_STATUS = new Set([400, 404, 405, 406, 409, 413, 415, 422])
+
+/** 把上游状态码分成：ok / rate(限流) / quota(额度) / auth(鉴权) / server(5xx) / client(请求自身的错) / other。 */
+function classifyUpstreamStatus(status) {
+  const n = Number(status)
+  if (Number.isFinite(n) && n >= 200 && n < 300) return 'ok'
+  if (n === 429) return 'rate'
+  if (n === 402) return 'quota'
+  if (n === 401 || n === 403) return 'auth'
+  if (n >= 500) return 'server'
+  if (CLIENT_ERROR_STATUS.has(n)) return 'client'
+  return 'other'
+}
+
+/** 上游 Retry-After（秒数或 HTTP 日期）→ 毫秒；拿不到返回 null。 */
+function parseRetryAfter(value) {
+  if (value === null || value === undefined) return null
+  const raw = String(value).trim()
+  if (!raw) return null
+  const secs = Number(raw)
+  if (Number.isFinite(secs)) return Math.max(0, secs * 1000)
+  const at = Date.parse(raw)
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null
+}
+
+// 上游 429 没写 retry-after 时的冷却；上游说要等更久也最多按 5 分钟算。
+const RATE_TRIP_DEFAULT_MS = 20 * 1000
+const RATE_TRIP_MAX_MS = 5 * 60 * 1000
+
+// 自适应节奏：被限流一次就把该源的出网间隔翻倍（上限 max(4×base, 8s)），
+// 连续 3 次正常再收回去。固定间隔要么放太快被打、要么太慢拖体验。
+const PACE_SLOW_FACTOR = 2
+const PACE_SLOW_MAX_X = 4
+const PACE_SLOW_FLOOR_MS = 8000
+const PACE_RELAX_AFTER_OK = 3
+
+function adaptPacing(st, kind) {
+  if (!st?.pacing) return
+  const base = Number(st.baseMinMs) || 0
+  if (kind === 'slow') {
+    st.okStreak = 0
+    const cap = Math.max(base * PACE_SLOW_MAX_X, PACE_SLOW_FLOOR_MS)
+    const next = Math.min(cap, Math.max(st.pacing.minMs, base || PACE_SLOW_FLOOR_MS) * PACE_SLOW_FACTOR)
+    st.pacing.setMinMs(next)
+    return
+  }
+  if (kind === 'ok') {
+    st.okStreak = (st.okStreak || 0) + 1
+    if (st.okStreak >= PACE_RELAX_AFTER_OK && st.pacing.minMs > base) {
+      st.pacing.setMinMs(Math.max(base, st.pacing.minMs / PACE_SLOW_FACTOR))
+      st.okStreak = 0
+    }
+  }
+}
+
 // 每个源一套节奏闸 + 熔断桶（源之间互不拖累：pollinations 慢不该卡住 kilo）
 const sourceStates = new Map()
 function sourceState(spec, options = {}) {
   let st = sourceStates.get(spec.id)
   if (!st) {
     const override = options.pace?.[spec.id] ?? {}
-    st = { bucket: bucketOf(spec.id), pacing: createPacing({ ...paceConfig(spec), ...override }) }
+    const cfg = { ...paceConfig(spec), ...override }
+    st = {
+      bucket: bucketOf(spec.id),
+      pacing: createPacing(cfg),
+      baseMinMs: Number(cfg.minMs) || 0,
+      baseJitterMs: Number(cfg.jitterMs) || 0,
+      okStreak: 0,
+    }
     sourceStates.set(spec.id, st)
   }
   return st
@@ -328,7 +401,7 @@ function resetSourceStates() {
 // 所以插件 provider **没有** refresh-every / auto-include 可用，只能靠钩子自触发。
 
 const DEFAULT_REFRESH_MS = 60 * 60 * 1000 // 1 小时
-const STALE_AFTER_MS = 30 * 60 * 1000 // 快照比这新就不重复探测
+const STALE_AFTER_MS = 45 * 60 * 1000 // 快照比这新就不重复探测（探测本身也吃上游配额，别探太勤）
 // 宿主每 10–20 秒问一次 provider.models（实测 models-calls.log），所以把刷新搭在这上面：
 // 每次被问时看一眼快照年龄，超龄就**后台**补一轮探测，本轮先把旧表返回。
 // 下一轮（10–20 秒后）magpie 再问，拿到的就是新表 —— 全程不用手点 GUI。
@@ -380,7 +453,7 @@ function startAutoRefresh(options = {}) {
     try {
       const prev = await readSnapshot(snapshotPath)
       if (!snapshotNeedsProbe(prev)) return // 刚探过，不重复打上游
-      const report = await healthCheck(SPECS, { prev, maxProbes: 12 })
+      const report = await healthCheck(enabledSources(options), { prev, maxProbes: 10 })
       await writeSnapshot(report, snapshotPath)
       console.log(`[free-pool] auto-refresh: alive=${report.summary.alive} pool=${report.summary.pool}`)
     } catch (err) {
@@ -436,7 +509,7 @@ function makeHookRefresh(options = {}) {
     // 故意不 await：本轮 models() 立即返回旧表，别让 GUI 等上游
     Promise.resolve()
       .then(async () => {
-        const report = await healthCheck(SPECS, { prev, maxProbes: 12 })
+        const report = await healthCheck(enabledSources(options), { prev, maxProbes: 10 })
         await writeSnapshot(report, snapshotPath)
         probeCount += 1
         lastError = null
@@ -508,17 +581,39 @@ function anonymousAuth(options = {}) {
           body = text
         }
       }
-      const res = await fetch(retargetUrl(rawUrl, spec), {
-        ...init,
-        method,
-        headers,
-        ...(method === 'GET' || method === 'HEAD' ? {} : { body }),
-      })
+      let res
+      try {
+        res = await fetch(retargetUrl(rawUrl, spec), {
+          ...init,
+          method,
+          headers,
+          ...(method === 'GET' || method === 'HEAD' ? {} : { body }),
+        })
+      } catch (err) {
+        // 网络层失败（DNS/TLS/超时/代理挂了）：算这个源的问题，但只累计，不立刻熔断
+        gate.breaker.record(false)
+        adaptPacing(st, 'slow')
+        throw err
+      }
 
-      // ⑥ 熔断记录：2xx 清零；任何非 2xx（429/402/403/5xx）都是匿名端点的风险信号
-      if (res) {
-        if (res.status >= 200 && res.status < 300) gate.breaker.record(true)
-        else gate.breaker.record(false)
+      // ⑥ 熔断记录：按错误性质分流（见 classifyUpstreamStatus）
+      //    ok     → 清零 + 节奏回收
+      //    client → 用户请求自身的错，不记、不清（否则误锁健康源）
+      //    rate   → 立刻按 retry-after 冷却，不必等累计 3 次
+      //    quota/auth/server → 记一次失败（累计到阈值才熔断）
+      const kind = classifyUpstreamStatus(res.status)
+      if (kind === 'ok') {
+        gate.breaker.record(true)
+        adaptPacing(st, 'ok')
+      } else if (kind === 'client' || kind === 'other') {
+        /* 不改熔断状态 */
+      } else if (kind === 'rate') {
+        const after = parseRetryAfter(res.headers?.get?.('retry-after'))
+        gate.breaker.tripFor(Math.min(after ?? RATE_TRIP_DEFAULT_MS, RATE_TRIP_MAX_MS), 'rate-limit')
+        adaptPacing(st, 'slow')
+      } else {
+        gate.breaker.record(false)
+        adaptPacing(st, 'slow')
       }
       return res
     },
@@ -617,6 +712,18 @@ export const FreePoolPlugin = async ({ client } = {}, options = {}) => {
           legacyProviders: LEGACY_PROVIDER_IDS,
           refresh: { started: refresher.started, intervalMs: refresher.intervalMs, reason: refresher.reason },
           hookRefresh: hookRefresh.status(),
+          // 出网节奏与熔断的实时视图：判断"限流"是本地上限还是上游 429 时的第一手依据
+          pace: sources.map((s) => {
+            const st = sourceState(s, options)
+            const br = getBreaker(st.bucket, s.name)
+            return {
+              id: s.id,
+              baseMinMs: st.baseMinMs,
+              minMs: st.pacing.minMs,
+              jitterMs: st.pacing.jitterMs,
+              breaker: { open: br.open, retryAfterMs: br.retryAfterMs, failures: br.failures, consecutiveOpens: br.consecutiveOpens },
+            }
+          }),
         }
       },
     },
@@ -648,7 +755,6 @@ export const _internal = {
   modelsResponse,
   sourceState,
   resetSourceStates,
-  startAutoRefresh,
   startAutoRefresh,
   makeHookRefresh,
   looksLikeTestRun,

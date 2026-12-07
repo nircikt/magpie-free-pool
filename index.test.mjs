@@ -152,13 +152,13 @@ test('_internal 暴露合并元数据与遗留 provider 清单', () => {
   assert.equal(_internal.PROVIDER_ID, 'free-pool')
   assert.equal(_internal.LEGACY_PROVIDER_IDS.length, 4)
   assert.equal(_internal.SPECS.length, 4)
-  // 图标是 kilo 官网 favicon 的单品牌标（data URI，不依赖外网图床）
+  // 图标是自绘的「三源汇一池」标（data URI，不依赖外网图床）
   assert.ok(_internal.ICON.startsWith('data:image/png;base64,'), '图标应是内联 PNG data URI')
   assert.ok(_internal.ICON.length < 1_000_000, 'magpie 的图标上限 1 MB')
-  assert.equal(VERSION, '0.6.4')
+  assert.equal(VERSION, '0.6.6')
 })
 
-test('auth.icon 与 magpie.icon 用的是同一张官网标', async () => {
+test('auth.icon 与 magpie.icon 用的是同一张自绘标', async () => {
   const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
   assert.equal(pkg.magpie.icon, _internal.ICON, 'package.json 的 magpie.icon 必须和 auth.icon 一致')
   assert.equal((await FreePoolPlugin()).auth.icon, _internal.ICON)
@@ -341,6 +341,210 @@ test('loader：熔断打开时 fail-fast 合成 429 + retry-after，不发上游
     globalThis.fetch = originalFetch
     _resetRiskForTests()
   }
+})
+
+// ---- 限流优化：错误分类 / 429 精确冷却 / 自适应节奏 / 探测配额 ----
+
+test('loader：400/404 这类客户端错误不计入熔断（否则健康源会被自己锁住）', async () => {
+  resetSourceStates()
+  _resetRiskForTests()
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response('{"error":"bad request"}', { status: 400, headers: { 'content-type': 'application/json' } })
+  try {
+    const loader = await (await FreePoolPlugin({}, {
+      pace: Object.fromEntries(SPECS.map((s) => [s.id, { minMs: 0, jitterMs: 0 }])),
+    })).auth.loader()
+    for (let i = 0; i < 6; i++) {
+      const res = await loader.fetch('https://api.kilo.ai/api/gateway/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'llm7-free/turbo', messages: [] }),
+      })
+      assert.equal(res.status, 400)
+    }
+    const { shouldGate, bucketOf } = await import('./risk.mjs')
+    assert.equal(shouldGate(bucketOf('llm7-free')).gate, false, '6 次 400 也不该熔断')
+  } finally {
+    globalThis.fetch = originalFetch
+    _resetRiskForTests()
+  }
+})
+
+test('loader：上游 429 立刻冷却，时长按 retry-after，冷却期内不再出网', async () => {
+  resetSourceStates()
+  _resetRiskForTests()
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response('{}', { status: 429, headers: { 'retry-after': '2' } })
+  try {
+    const loader = await (await FreePoolPlugin({}, {
+      pace: Object.fromEntries(SPECS.map((s) => [s.id, { minMs: 0, jitterMs: 0 }])),
+    })).auth.loader()
+    const res = await loader.fetch('https://api.kilo.ai/api/gateway/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'llm7-free/turbo', messages: [] }),
+    })
+    assert.equal(res.status, 429)
+    const { getBreaker, bucketOf } = await import('./risk.mjs')
+    const br = getBreaker(bucketOf('llm7-free'))
+    assert.equal(br.open, true, '一次 429 就进冷却，不必等累计 3 次')
+    assert.ok(br.retryAfterMs > 0 && br.retryAfterMs <= 2100, `冷却应≈2s，实际 ${br.retryAfterMs}`)
+
+    let called = 0
+    globalThis.fetch = async () => { called++; return new Response('{}', { status: 429 }) }
+    const res2 = await loader.fetch('https://api.kilo.ai/api/gateway/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'llm7-free/turbo', messages: [] }),
+    })
+    assert.equal(res2.status, 429)
+    assert.equal(called, 0, '冷却期内不发上游')
+    br.reset()
+  } finally {
+    globalThis.fetch = originalFetch
+    _resetRiskForTests()
+  }
+})
+
+test('自适应节奏：被 429 后该源间隔翻倍，连续 3 次 200 后回落但不低于基础值', async () => {
+  resetSourceStates()
+  _resetRiskForTests()
+  const opts = { pace: Object.fromEntries(SPECS.map((s) => [s.id, { minMs: 100, jitterMs: 0 }])) }
+  const loader = await (await FreePoolPlugin({}, opts)).auth.loader()
+  const spec = SPECS.find((s) => s.id === 'llm7-free')
+  const st = _internal.sourceState(spec, opts)
+  assert.equal(st.pacing.minMs, 100)
+  const originalFetch = globalThis.fetch
+  try {
+    globalThis.fetch = async () => new Response('{}', { status: 429 })
+    await loader.fetch('https://api.llm7.io/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'llm7-free/turbo', messages: [] }),
+    })
+    const slowed = st.pacing.minMs
+    assert.ok(slowed > 100, `429 后间隔应变大：100 → ${slowed}`)
+
+    const { getBreaker, bucketOf } = await import('./risk.mjs')
+    getBreaker(bucketOf('llm7-free')).reset()
+    globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    for (let i = 0; i < 3; i++) {
+      await loader.fetch('https://api.llm7.io/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'llm7-free/turbo', messages: [] }),
+      })
+    }
+    assert.ok(st.pacing.minMs < slowed, '连续成功后间隔回落')
+    assert.ok(st.pacing.minMs >= 100, '不低于基础值')
+  } finally {
+    globalThis.fetch = originalFetch
+    _resetRiskForTests()
+    resetSourceStates()
+  }
+})
+
+test('健康检查：连续 3 次 429 仍算 suspect，不判死（限流≠模型坏了）', async () => {
+  const spec = {
+    id: 'x-free',
+    name: 'X Free',
+    baseUrl: 'https://x.example',
+    modelsUrl: 'https://x.example/models',
+    modelFormat: 'openrouter',
+    seedModels: { m: { name: 'M' } },
+    maxProbesPerRound: 2,
+  }
+  const doFetch = async () => new Response('{}', { status: 429 })
+  let prev = null
+  for (let i = 0; i < 3; i++) {
+    prev = await healthCheck([spec], { prev, maxProbes: 2, doFetch, now: new Date(Date.now() + i * 1000).toISOString() })
+  }
+  const m = prev.models['x-free/m']
+  assert.equal(m.failures, 3)
+  assert.equal(m.status, 'suspect', `429 三次仍应 suspect，实际 ${m.status}`)
+})
+
+test('候选探测：每源每轮不超过 maxProbesPerRound', async () => {
+  const spec = {
+    id: 'y-free',
+    name: 'Y Free',
+    baseUrl: 'https://y.example',
+    modelsUrl: 'https://y.example/models',
+    modelFormat: 'openrouter',
+    seedModels: { a: { name: 'A' }, b: { name: 'B' }, c: { name: 'C' }, d: { name: 'D' } },
+    maxProbesPerRound: 2,
+  }
+  const probed = []
+  const doFetch = async (url, init) => {
+    if (String(url).endsWith('/models')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    probed.push(JSON.parse(init.body).model)
+    return new Response('{}', { status: 500 })
+  }
+  const report = await healthCheck([spec], { prev: null, maxProbes: 10, doFetch })
+  assert.equal(report.summary.probed, 2, `每轮最多探 2 个，实际 ${report.summary.probed}`)
+  assert.equal(probed.length, 2)
+})
+
+test('diagnostics 报出每源的节奏与熔断视图', async () => {
+  const diag = (await FreePoolPlugin()).diagnostics.snapshot()
+  assert.ok(Array.isArray(diag.pace))
+  assert.deepEqual(diag.pace.map((p) => p.id).sort(), ['kilo-free', 'llm7-free', 'pollinations-free'])
+  for (const p of diag.pace) {
+    assert.equal(typeof p.minMs, 'number')
+    assert.equal(typeof p.breaker.open, 'boolean')
+  }
+})
+
+test('健康检查：死模型超过 2 小时重新探测时从 0 计失败（上游恢复能自己回到表里）', async () => {
+  const spec = {
+    id: 'z-free',
+    name: 'Z Free',
+    baseUrl: 'https://z.example',
+    modelsUrl: 'https://z.example/models',
+    modelFormat: 'openrouter',
+    seedModels: { m: { name: 'M' } },
+    maxProbesPerRound: 2,
+  }
+  const old = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+  const prev = {
+    checkedAt: old,
+    summary: {},
+    sources: {},
+    models: {
+      'z-free/m': {
+        id: 'z-free/m', provider: 'z-free', status: 'dead', failures: 6,
+        health: { ok: false, checkedAt: old, status: 429, category: 'rate_limit', retryAfter: '1' },
+      },
+    },
+  }
+  const doFetch = async (url) =>
+    String(url).endsWith('/models')
+      ? new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      : new Response(JSON.stringify({ choices: [{ message: { content: 'hi' } }] }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const report = await healthCheck([spec], { prev, maxProbes: 2, doFetch })
+  const m = report.models['z-free/m']
+  assert.equal(m.status, 'alive')
+  assert.equal(m.failures, 0)
+})
+
+test('候选：上轮 429 的 retry-after 没到期就不重复探测（不白撞配额）', async () => {
+  const now = Date.now()
+  const iso = new Date(now).toISOString()
+  const prev = {
+    checkedAt: iso,
+    models: {
+      'a/good': { id: 'a/good', provider: 'a', status: 'alive', health: { ok: true, checkedAt: iso } },
+      'a/busy': { id: 'a/busy', provider: 'a', status: 'suspect', health: { ok: false, checkedAt: iso, status: 429, retryAfter: '600' } },
+    },
+  }
+  const unique = [
+    { id: 'a/good', provider: 'a', free: true },
+    { id: 'a/busy', provider: 'a', free: true },
+  ]
+  const picked = selectCandidates(unique, prev, 10, { now })
+  assert.deepEqual(picked.map((m) => m.id), ['a/good'], 'busy 还在 retry-after 里，不该被选中')
 })
 
 test('provider.models 钩子：有快照给动态表，无快照给 seed', async () => {

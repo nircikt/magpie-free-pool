@@ -24,7 +24,7 @@ export async function runOnce(opts = {}) {
     logger = console.log,
     doFetch: injected,
     transport: injectedTransport,
-    specs = SPECS,
+    specs = SPECS.filter((s) => !s.defaultDisabled), // 默认只探启用的源：关掉的源探了也是 403/429，白吃配额
     ...rest
   } = opts
 

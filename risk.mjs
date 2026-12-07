@@ -52,6 +52,9 @@ export function createPacing({
   minMs = Math.max(0, minMs)
   jitterMs = Math.max(0, jitterMs)
   const doSleep = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
+  // 可变间隔：给上游 429 时自适应拉长（见 index.mjs 的 adaptPacing），恢复后再收回来。
+  let curMin = minMs
+  let curJit = jitterMs
   const axes = new Map()
   const AXES_SOFT_LIMIT = 64
   const AXES_TTL_MS = 60 * 60 * 1000
@@ -64,8 +67,8 @@ export function createPacing({
     const t = now()
     pruneAxes(t)
     const last = axes.get(k) ?? null
-    const remaining = minMs > 0 && last !== null ? Math.max(0, last + minMs - t) : 0
-    const jitter = jitterMs > 0 ? random() * jitterMs : 0
+    const remaining = curMin > 0 && last !== null ? Math.max(0, last + curMin - t) : 0
+    const jitter = curJit > 0 ? random() * curJit : 0
     const waitMs = remaining + jitter
     axes.set(k, t + waitMs)
     if (waitMs > 0) await doSleep(waitMs)
@@ -74,16 +77,33 @@ export function createPacing({
   function paceStatus(bucket) {
     const k = String(bucket ?? "") || "*"
     const last = axes.get(k) ?? 0
-    return { minMs, jitterMs, key: k, lastDispatchAt: last, nextFreeAt: minMs > 0 && last ? last + minMs : 0, activeKeys: axes.size }
+    return { minMs: curMin, jitterMs: curJit, key: k, lastDispatchAt: last, nextFreeAt: curMin > 0 && last ? last + curMin : 0, activeKeys: axes.size }
   }
-  return { paceWait, paceStatus, minMs, jitterMs }
+  function setMinMs(v) {
+    const n = Number(v)
+    curMin = Number.isFinite(n) && n >= 0 ? n : curMin
+    return curMin
+  }
+  function setJitterMs(v) {
+    const n = Number(v)
+    curJit = Number.isFinite(n) && n >= 0 ? n : curJit
+    return curJit
+  }
+  return {
+    paceWait,
+    paceStatus,
+    setMinMs,
+    setJitterMs,
+    get minMs() { return curMin },
+    get jitterMs() { return curJit },
+  }
 }
 
 // ---------------- 熔断器 ----------------
 
 const DEFAULT_THRESHOLD = 3
 const DEFAULT_COOLDOWN_MS = 60_000
-const MAX_COOLDOWN_MS = 8 * 60 * 60 * 1000
+const MAX_COOLDOWN_MS = 30 * 60 * 1000
 const CLOCK_SKEW_MS = 5 * 60 * 1000
 const MAX_EVENTS = 50
 const JITTER_RATIO = 0.1
@@ -300,6 +320,18 @@ export function createBreaker({
       openedAt = now(); halfOpen = false; activeCooldown = computeCooldown(consecutiveOpens)
       tripReason = String(reason) || "external"; pushEvent(tripReason, activeCooldown); persist()
     },
+    /**
+     * 按指定时长冷却（而不是等满 threshold 次失败）：上游明确回了 429 / Retry-After 时用。
+     * 免费端点的 429 通常几秒到几分钟就恢复，用 30 分钟的指数退避去等它是浪费；
+     * 这里直接按上游说的来（clamp 到 [1s, MAX_COOLDOWN_MS]）。
+     */
+    tripFor(ms, reason = "rate-limit") {
+      loadState(); expireIfDue()
+      if (cooldownMs <= 0) return
+      const want = Math.max(1000, Math.min(Number(ms) || DEFAULT_COOLDOWN_MS, MAX_COOLDOWN_MS))
+      openedAt = now(); halfOpen = false; activeCooldown = want
+      tripReason = String(reason) || "rate-limit"; pushEvent(tripReason, activeCooldown); persist()
+    },
     events(limit = MAX_EVENTS) { loadState(); const n = Math.trunc(Math.min(limit, MAX_EVENTS)); if (n <= 0) return []; return events.slice(-n) },
   }
 }
@@ -344,7 +376,7 @@ export function shouldGate(bucket, label = "") {
   const br = getBreaker(bucket, label)
   if (br.open) return { gate: true, breaker: br, bucket, retryAfterMs: br.retryAfterMs, label, reason: "account" }
   const global = getBreaker(GLOBAL_BUCKET)
-  if (global.open) return { gate: true, breaker: br, bucket: GLOBAL_BUCKET, retryAfterMs: global.retryAfterMs, label: "全局(跨端点共因)", reason: "cross-account" }
+  if (global.open) return { gate: true, breaker: global, bucket: GLOBAL_BUCKET, retryAfterMs: global.retryAfterMs, label: "全局(跨端点共因)", reason: "cross-account" }
   return { gate: false, breaker: br }
 }
 
