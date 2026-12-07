@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.6.7 — 2026-12-07
+
+**改名：卡片显示名从「Free Pool · 匿名免费池」改成与 provider id 同名的 `free-pool`**（应要求，magpie 插件页/模型列表里都显示 `free-pool`）。`UNIFIED_NAME` 一处生效；`plugin-providers.json` 里的旧显示名已同步改掉。
+
 ## 0.6.6 — 2026-12-07
 
 **「动不动就限流」：把本地误判与上游真 429 分开，按上游 retry-after 精确退避，模型不再一去不回。**

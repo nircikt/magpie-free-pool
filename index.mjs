@@ -34,14 +34,14 @@ const SDK = '@ai-sdk/openai-compatible'
 
 /** 合并后唯一的 provider id（= 卡片 id = auth.provider = 模型 id 的第一段）。 */
 export const PROVIDER_ID = 'free-pool'
-/** 卡片标题。 */
-export const UNIFIED_NAME = 'Free Pool · 匿名免费池'
+/** 卡片显示名：与 provider id 同名（2026-12-07 应要求改为 free-pool）。 */
+export const UNIFIED_NAME = 'free-pool'
 /** v0.5.x 遗留的 provider id：升级后要 `magpie provider rm` 掉，否则旧卡还挂在面板上。 */
 export const LEGACY_PROVIDER_IDS = ['kilo-free', 'llm7-free', 'pollinations-free', 'ovh-free']
 /** 没有源前缀的模型请求（宿主直呼裸模型名）默认丢给哪个源。 */
 export const DEFAULT_SOURCE_ID = 'kilo-free'
 /** 插件版本（合并层：卡片与模型一起收成一个 provider 的那一版）。 */
-export const VERSION = '0.6.6'
+export const VERSION = '0.6.7'
 
 // 出网节奏：匿名端点按出口 IP 计费/限流，硬性 per-IP 规则（pollinations ≥45s、OVH ~2RPM）
 // 必须尊重，否则一连串请求把 IP 干进冷却 → "总是限流"。minMs/jitterMs 可被 FREEPOOL_PACE_*
