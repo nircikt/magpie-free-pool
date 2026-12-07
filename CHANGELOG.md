@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.6.9 — 2026-12-07
+
+**插件条目名改成 `free-pool`**：`package.json` 的 `name` 从 `magpie-free-pool` 改为 `free-pool`（0.6.8 改的是 `magpie.name` 显示名，magpie 插件列表的标题用的是包名，所以还要改这一处）。仓库名与 spec `github:nircikt/magpie-free-pool` 不变，凭据按 provider id（`free-pool`）保留。
+
 ## 0.6.8 — 2026-12-07
 
 **插件显示名改成 `free-pool`**：`package.json` 的 `magpie.name` 从回落包名（`magpie-free-pool`）改成显式 `"name": "free-pool"`，magpie 插件列表/插件页标题随之显示 `free-pool`（0.6.7 改的是卡片里的 provider 标题，这一版改的是插件本身的条目名）。仓库/包名 `magpie-free-pool` 不变，spec 仍是 `github:nircikt/magpie-free-pool`。

@@ -155,7 +155,7 @@ test('_internal 暴露合并元数据与遗留 provider 清单', () => {
   // 图标是自绘的「三源汇一池」标（data URI，不依赖外网图床）
   assert.ok(_internal.ICON.startsWith('data:image/png;base64,'), '图标应是内联 PNG data URI')
   assert.ok(_internal.ICON.length < 1_000_000, 'magpie 的图标上限 1 MB')
-  assert.equal(VERSION, '0.6.8')
+  assert.equal(VERSION, '0.6.9')
 })
 
 test('auth.icon 与 magpie.icon 用的是同一张自绘标', async () => {
