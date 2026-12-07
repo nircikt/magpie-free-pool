@@ -41,7 +41,7 @@ export const LEGACY_PROVIDER_IDS = ['kilo-free', 'llm7-free', 'pollinations-free
 /** 没有源前缀的模型请求（宿主直呼裸模型名）默认丢给哪个源。 */
 export const DEFAULT_SOURCE_ID = 'kilo-free'
 /** 插件版本（合并层：卡片与模型一起收成一个 provider 的那一版）。 */
-export const VERSION = '0.6.7'
+export const VERSION = '0.6.8'
 
 // 出网节奏：匿名端点按出口 IP 计费/限流，硬性 per-IP 规则（pollinations ≥45s、OVH ~2RPM）
 // 必须尊重，否则一连串请求把 IP 干进冷却 → "总是限流"。minMs/jitterMs 可被 FREEPOOL_PACE_*

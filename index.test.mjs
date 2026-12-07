@@ -155,12 +155,14 @@ test('_internal 暴露合并元数据与遗留 provider 清单', () => {
   // 图标是自绘的「三源汇一池」标（data URI，不依赖外网图床）
   assert.ok(_internal.ICON.startsWith('data:image/png;base64,'), '图标应是内联 PNG data URI')
   assert.ok(_internal.ICON.length < 1_000_000, 'magpie 的图标上限 1 MB')
-  assert.equal(VERSION, '0.6.7')
+  assert.equal(VERSION, '0.6.8')
 })
 
 test('auth.icon 与 magpie.icon 用的是同一张自绘标', async () => {
   const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
   assert.equal(pkg.magpie.icon, _internal.ICON, 'package.json 的 magpie.icon 必须和 auth.icon 一致')
+  // magpie 插件列表里的显示名：与 provider id 同名（0.6.8 起）
+  assert.equal(pkg.magpie.name, 'free-pool', '插件显示名应为 free-pool')
   assert.equal((await FreePoolPlugin()).auth.icon, _internal.ICON)
 })
 
