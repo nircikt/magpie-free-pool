@@ -1,27 +1,27 @@
 {
-  "checkedAt": "2026-12-07T13:33:26.196Z",
+  "checkedAt": "2026-12-08T01:52:35.207Z",
   "summary": {
     "sources": 3,
-    "discovered": 81,
+    "discovered": 548,
     "duplicates": 0,
-    "probed": 6,
-    "alive": 5,
-    "suspect": 1,
+    "probed": 9,
+    "alive": 3,
+    "suspect": 6,
     "dead": 0,
     "removed": 0,
     "pool": 21
   },
   "sources": {
     "kilo-free": {
-      "ok": false,
-      "error": "fetch kilo-free timeout 25000ms",
-      "discovered": 0,
+      "ok": true,
+      "error": null,
+      "discovered": 471,
       "baseUrl": "https://api.kilo.ai/api/gateway"
     },
     "llm7-free": {
       "ok": true,
       "error": null,
-      "discovered": 76,
+      "discovered": 75,
       "baseUrl": "https://api.llm7.io/v1"
     },
     "pollinations-free": {
@@ -32,6 +32,161 @@
     }
   },
   "models": {
+    "kilo-free/kilo-auto/free": {
+      "id": "kilo-free/kilo-auto/free",
+      "name": "Kilo Free · Auto Free",
+      "limit": {
+        "context": 256000,
+        "output": 32768
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "kilo-free",
+      "status": "suspect",
+      "failures": 1,
+      "quality": 0.222,
+      "category": "network",
+      "health": {
+        "ok": false,
+        "reason": "probe kilo-free/kilo-auto/free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12001,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
+      }
+    },
+    "kilo-free/liquid/lfm-3-1.7b:free": {
+      "id": "kilo-free/liquid/lfm-3-1.7b:free",
+      "name": "Kilo Free · LiquidAI: LFM3-1.7B (free)",
+      "limit": {
+        "context": 262144,
+        "output": 8192
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "kilo-free",
+      "status": "suspect",
+      "failures": 1,
+      "quality": 0.928,
+      "category": "network",
+      "health": {
+        "ok": false,
+        "reason": "probe kilo-free/liquid/lfm-3-1.7b:free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12002,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
+      }
+    },
+    "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+      "id": "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "name": "Kilo Free · NVIDIA: Nemotron 3 Nano Omni (free)",
+      "limit": {
+        "context": 256000,
+        "output": 65536
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text",
+          "audio",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "kilo-free",
+      "status": "suspect",
+      "failures": 1,
+      "quality": 0.895,
+      "category": "network",
+      "health": {
+        "ok": false,
+        "reason": "probe kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12001,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
+      }
+    },
+    "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "id": "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "name": "Kilo Free · NVIDIA: Nemotron 3 Ultra (free)",
+      "limit": {
+        "context": 1000000,
+        "output": 65536
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "kilo-free",
+      "status": "suspect",
+      "failures": 1,
+      "quality": 0.896,
+      "category": "network",
+      "health": {
+        "ok": false,
+        "reason": "probe kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12001,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
+      }
+    },
+    "kilo-free/nvidia/nemotron-3.5-lightning:free": {
+      "id": "kilo-free/nvidia/nemotron-3.5-lightning:free",
+      "name": "Kilo Free · NVIDIA: Nemotron 3.5 Lightning (free)",
+      "limit": {
+        "context": 1000000,
+        "output": 65536
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "kilo-free",
+      "status": "alive",
+      "failures": 0,
+      "quality": 0.912,
+      "category": "ok",
+      "health": {
+        "ok": true,
+        "reason": "ok",
+        "status": 200,
+        "latencyMs": 876,
+        "returnedModel": "nvidia/nemotron-3.5-lightning:free",
+        "hasContent": false,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
+      }
+    },
     "llm7-free/gemma4:31b": {
       "id": "llm7-free/gemma4:31b",
       "name": "LLM7 Free · gemma4:31b",
@@ -51,17 +206,18 @@
         ]
       },
       "provider": "llm7-free",
-      "status": "suspect",
-      "failures": 1,
-      "quality": 0.5,
-      "category": "rate_limit",
+      "status": "alive",
+      "failures": 0,
+      "quality": 0.936,
+      "category": "ok",
       "health": {
-        "ok": false,
-        "reason": "rate-limited (429) retry-after=10s",
-        "status": 429,
-        "latencyMs": 1324,
-        "retryAfter": "10",
-        "checkedAt": "2026-12-07T13:33:26.196Z"
+        "ok": true,
+        "reason": "ok",
+        "status": 200,
+        "latencyMs": 636,
+        "returnedModel": "gemma4:31b",
+        "hasContent": true,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
       }
     },
     "llm7-free/gpt-oss:20b": {
@@ -82,18 +238,17 @@
         ]
       },
       "provider": "llm7-free",
-      "status": "alive",
-      "failures": 0,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.8,
-      "category": "ok",
+      "category": "rate_limit",
       "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 2003,
-        "returnedModel": "gpt-oss:20b",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T13:33:26.196Z"
+        "ok": false,
+        "reason": "rate-limited (429) retry-after=1s",
+        "status": 429,
+        "latencyMs": 136,
+        "retryAfter": "1",
+        "checkedAt": "2026-12-08T01:52:35.207Z"
       }
     },
     "llm7-free/mistral-Nemo-Instruct-2407": {
@@ -114,41 +269,49 @@
         ]
       },
       "provider": "llm7-free",
-      "status": "alive",
-      "failures": 0,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.793,
-      "category": "ok",
+      "category": "rate_limit",
       "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 2066,
-        "returnedModel": "mistral-Nemo-Instruct-2407",
-        "hasContent": true,
-        "checkedAt": "2026-12-07T13:33:26.196Z"
+        "ok": false,
+        "reason": "rate-limited (429) retry-after=1s",
+        "status": 429,
+        "latencyMs": 160,
+        "retryAfter": "1",
+        "checkedAt": "2026-12-08T01:52:35.207Z"
       }
     },
-    "kilo-free/nvidia/nemotron-3.5-lightning:free": {
-      "name": "Kilo Free · Nemotron 3.5 Lightning (free)",
+    "pollinations-free/openai-fast": {
+      "id": "pollinations-free/openai-fast",
+      "name": "Pollinations Free · openai-fast",
       "limit": {
-        "context": 128000,
+        "context": 32768,
         "output": 8192
       },
-      "tool_call": true,
-      "id": "kilo-free/nvidia/nemotron-3.5-lightning:free",
-      "provider": "kilo-free",
+      "tool_call": false,
+      "reasoning": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "provider": "pollinations-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.763,
+      "quality": 0.959,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 2374,
-        "returnedModel": "nvidia/nemotron-3.5-lightning:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T13:33:26.196Z"
+        "latencyMs": 411,
+        "returnedModel": "gpt-oss-20b",
+        "hasContent": true,
+        "checkedAt": "2026-12-08T01:52:35.207Z"
       }
     },
     "kilo-free/openrouter/free": {
@@ -170,29 +333,6 @@
         "status": 200,
         "latencyMs": 4821,
         "returnedModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T13:33:26.196Z"
-      }
-    },
-    "kilo-free/kilo-auto/free": {
-      "name": "Kilo Free · Kilo Auto (free)",
-      "limit": {
-        "context": 128000,
-        "output": 8192
-      },
-      "tool_call": true,
-      "id": "kilo-free/kilo-auto/free",
-      "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
-      "quality": 0.222,
-      "category": "ok",
-      "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 7785,
-        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
         "hasContent": false,
         "checkedAt": "2026-12-07T13:33:26.196Z"
       }
@@ -327,105 +467,6 @@
         "checkedAt": "2026-12-07T13:19:31.448Z"
       }
     },
-    "kilo-free/liquid/lfm-3-1.7b:free": {
-      "id": "kilo-free/liquid/lfm-3-1.7b:free",
-      "name": "Kilo Free · LiquidAI: LFM3-1.7B (free)",
-      "limit": {
-        "context": 262144,
-        "output": 8192
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "modalities": {
-        "input": [
-          "text"
-        ],
-        "output": [
-          "text"
-        ]
-      },
-      "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
-      "quality": 0.928,
-      "category": "ok",
-      "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 718,
-        "returnedModel": "liquid/lfm-3-1.7b:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T12:49:00.663Z"
-      }
-    },
-    "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
-      "id": "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      "name": "Kilo Free · NVIDIA: Nemotron 3 Nano Omni (free)",
-      "limit": {
-        "context": 256000,
-        "output": 65536
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "modalities": {
-        "input": [
-          "text",
-          "audio",
-          "image",
-          "video"
-        ],
-        "output": [
-          "text"
-        ]
-      },
-      "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
-      "quality": 0.895,
-      "category": "ok",
-      "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 1054,
-        "returnedModel": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T12:49:00.663Z"
-      }
-    },
-    "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free": {
-      "id": "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free",
-      "name": "Kilo Free · NVIDIA: Nemotron 3 Ultra (free)",
-      "limit": {
-        "context": 1000000,
-        "output": 65536
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "modalities": {
-        "input": [
-          "text"
-        ],
-        "output": [
-          "text"
-        ]
-      },
-      "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
-      "quality": 0.896,
-      "category": "ok",
-      "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 1038,
-        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-07T12:49:00.663Z"
-      }
-    },
     "kilo-free/nvidia/nemotron-3.5-super-vl:free": {
       "id": "kilo-free/nvidia/nemotron-3.5-super-vl:free",
       "name": "Kilo Free · NVIDIA: Nemotron 3.5 Super VL (free)",
@@ -491,38 +532,6 @@
         "returnedModel": "particle-ai/particle-1:free",
         "hasContent": false,
         "checkedAt": "2026-12-07T12:49:00.663Z"
-      }
-    },
-    "pollinations-free/openai-fast": {
-      "id": "pollinations-free/openai-fast",
-      "name": "Pollinations Free · openai-fast",
-      "limit": {
-        "context": 32768,
-        "output": 8192
-      },
-      "tool_call": false,
-      "reasoning": false,
-      "modalities": {
-        "input": [
-          "text"
-        ],
-        "output": [
-          "text"
-        ]
-      },
-      "provider": "pollinations-free",
-      "status": "alive",
-      "failures": 0,
-      "quality": 0.928,
-      "category": "ok",
-      "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 722,
-        "returnedModel": "gpt-oss-20b",
-        "hasContent": true,
-        "checkedAt": "2026-12-07T09:28:10.179Z"
       }
     },
     "kilo-free/baidu/ernie-5.5-flash-preview:free": {
