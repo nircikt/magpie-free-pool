@@ -1,21 +1,21 @@
 {
-  "checkedAt": "2026-12-08T13:07:01.970Z",
+  "checkedAt": "2026-12-09T00:03:10.943Z",
   "summary": {
     "sources": 3,
-    "discovered": 549,
+    "discovered": 554,
     "duplicates": 0,
     "probed": 9,
-    "alive": 6,
-    "suspect": 2,
-    "dead": 1,
-    "removed": 1,
-    "pool": 20
+    "alive": 4,
+    "suspect": 5,
+    "dead": 0,
+    "removed": 0,
+    "pool": 21
   },
   "sources": {
     "kilo-free": {
       "ok": true,
       "error": null,
-      "discovered": 471,
+      "discovered": 476,
       "baseUrl": "https://api.kilo.ai/api/gateway"
     },
     "llm7-free": {
@@ -52,16 +52,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.951,
+      "quality": 0.903,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 490,
-        "returnedModel": "reflection/beam-contributor",
+        "latencyMs": 971,
+        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
         "hasContent": false,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "kilo-free/liquid/lfm-3-1.7b:free": {
@@ -82,18 +82,16 @@
         ]
       },
       "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.857,
-      "category": "ok",
+      "category": "network",
       "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 1428,
-        "returnedModel": "liquid/lfm-3-1.7b:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "ok": false,
+        "reason": "probe kilo-free/liquid/lfm-3-1.7b:free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12001,
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
@@ -117,16 +115,16 @@
         ]
       },
       "provider": "kilo-free",
-      "status": "dead",
-      "failures": 2,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.895,
       "category": "network",
       "health": {
         "ok": false,
         "reason": "probe kilo-free/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free timeout 12000ms",
         "status": 0,
-        "latencyMs": 12000,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "latencyMs": 12001,
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free": {
@@ -147,18 +145,16 @@
         ]
       },
       "provider": "kilo-free",
-      "status": "alive",
-      "failures": 0,
+      "status": "suspect",
+      "failures": 1,
       "quality": 0.101,
-      "category": "ok",
+      "category": "network",
       "health": {
-        "ok": true,
-        "reason": "ok",
-        "status": 200,
-        "latencyMs": 8994,
-        "returnedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "hasContent": false,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "ok": false,
+        "reason": "probe kilo-free/nvidia/nemotron-3-ultra-550b-a55b:free timeout 12000ms",
+        "status": 0,
+        "latencyMs": 12000,
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "kilo-free/nvidia/nemotron-3.5-lightning:free": {
@@ -181,16 +177,16 @@
       "provider": "kilo-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.814,
+      "quality": 0.946,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 1863,
+        "latencyMs": 541,
         "returnedModel": "nvidia/nemotron-3.5-lightning:free",
         "hasContent": false,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "llm7-free/gemma4:31b": {
@@ -214,16 +210,16 @@
       "provider": "llm7-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.975,
+      "quality": 0.926,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 246,
+        "latencyMs": 736,
         "returnedModel": "gemma4:31b",
         "hasContent": true,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "llm7-free/gpt-oss:20b": {
@@ -245,16 +241,16 @@
       },
       "provider": "llm7-free",
       "status": "suspect",
-      "failures": 2,
+      "failures": 3,
       "quality": 0.8,
       "category": "rate_limit",
       "health": {
         "ok": false,
         "reason": "rate-limited (429) retry-after=1s",
         "status": 429,
-        "latencyMs": 227,
+        "latencyMs": 253,
         "retryAfter": "1",
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "llm7-free/mistral-Nemo-Instruct-2407": {
@@ -276,16 +272,16 @@
       },
       "provider": "llm7-free",
       "status": "suspect",
-      "failures": 2,
+      "failures": 3,
       "quality": 0.793,
       "category": "rate_limit",
       "health": {
         "ok": false,
         "reason": "rate-limited (429) retry-after=1s",
         "status": 429,
-        "latencyMs": 196,
+        "latencyMs": 279,
         "retryAfter": "1",
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "pollinations-free/openai-fast": {
@@ -308,16 +304,16 @@
       "provider": "pollinations-free",
       "status": "alive",
       "failures": 0,
-      "quality": 0.956,
+      "quality": 0.976,
       "category": "ok",
       "health": {
         "ok": true,
         "reason": "ok",
         "status": 200,
-        "latencyMs": 444,
+        "latencyMs": 244,
         "returnedModel": "gpt-oss-20b",
         "hasContent": true,
-        "checkedAt": "2026-12-08T13:07:01.970Z"
+        "checkedAt": "2026-12-09T00:03:10.943Z"
       }
     },
     "kilo-free/openrouter/free": {
