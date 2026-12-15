@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.6.10 — 2026-12-16
+
+将 README 精简为安装、功能、选项和验证四部分，移除已由代码与变更日志承载的实现细节。
+
 ## 0.6.9 — 2026-12-07
 
 **插件条目名改成 `free-pool`**：`package.json` 的 `name` 从 `magpie-free-pool` 改为 `free-pool`（0.6.8 改的是 `magpie.name` 显示名，magpie 插件列表的标题用的是包名，所以还要改这一处）。仓库名与 spec `github:nircikt/magpie-free-pool` 不变，凭据按 provider id（`free-pool`）保留。
